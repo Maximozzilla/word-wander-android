@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>NoPop Word Wander</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#123a5c;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;touch-action:none;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;transition:background .4s}
+#deco{position:absolute;inset:0;overflow:hidden;pointer-events:none;font-size:34px;opacity:.16}
+#deco span{position:absolute}
+.hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:5;font-size:13px;font-weight:700;background:rgba(6,25,45,.45);padding:5px 10px;border-radius:999px;opacity:.88;pointer-events:none;letter-spacing:.02em}
+#hudL{left:8px}#hudR{right:8px;text-align:right}
+#hudBtns{position:fixed;top:calc(env(safe-area-inset-top,0px) + 38px);right:8px;z-index:6;display:flex;gap:6px}
+.iconBtn{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(6,25,45,.5);color:#fff;font-size:17px;font-weight:800;cursor:pointer}
+#boardWrap{flex:1;position:relative;margin-top:44px;min-height:0}
+#board{position:absolute;inset:0}
+.cell{position:absolute;display:flex;align-items:center;justify-content:center;font-weight:900;color:#173a56;background:linear-gradient(180deg,#ffffff,#dcecf7);border-radius:22%;box-shadow:0 2px 0 rgba(0,0,0,.28),inset 0 0 0 2px rgba(23,58,86,.12)}
+.cell .ch{opacity:0;transform:scale(.4);transition:all .18s}
+.cell.hinted{background:linear-gradient(180deg,#fff3cf,#ffe29a)}
+.cell.hinted .ch{opacity:.75;transform:scale(1);color:#8a5a00}
+.cell.found{background:linear-gradient(180deg,#b8f2c9,#5fd68a)}
+.cell.found .ch{opacity:1;transform:scale(1)}
+.cell.pop{animation:pop .35s}
+@keyframes pop{40%{transform:scale(1.18)}}
+#msg{min-height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.4);padding:0 10px;text-align:center}
+#curWord{min-height:42px;display:flex;align-items:center;justify-content:center;gap:4px}
+.pill{min-width:34px;height:38px;padding:0 6px;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:950;color:#173a56;background:linear-gradient(180deg,#ffeeb8,#ffc95e);border-radius:10px;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+#wheelWrap{display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 6px calc(env(safe-area-inset-bottom,0px) + 10px)}
+.sideCol{display:flex;flex-direction:column;gap:10px;width:58px}
+.toolBtn{height:52px;border-radius:16px;border:2px solid rgba(255,255,255,.4);background:rgba(6,25,45,.5);color:#fff;font-size:11px;font-weight:900;cursor:pointer;line-height:1.15}
+.toolBtn .ic{display:block;font-size:19px}
+.toolBtn:active{transform:scale(.94)}
+#submitBtn{background:linear-gradient(180deg,#8bf0a8,#35b866);border-color:rgba(255,255,255,.6)}
+#wheel{position:relative;width:min(68vw,290px,38vh);height:min(68vw,290px,38vh);border-radius:50%;background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.28),rgba(6,25,45,.42) 72%);border:3px solid rgba(255,255,255,.35);box-shadow:0 10px 28px rgba(0,0,0,.35),inset 0 0 0 6px rgba(255,255,255,.08);touch-action:none}
+#wheel.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.letter{position:absolute;width:21%;height:21%;margin:-10.5% 0 0 -10.5%;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:clamp(19px,6vw,27px);font-weight:950;color:#173a56;background:radial-gradient(circle at 35% 30%,#ffffff,#cfe6f5 75%);box-shadow:0 4px 0 rgba(0,0,0,.3),0 6px 12px rgba(0,0,0,.25);cursor:pointer}
+.letter.sel{background:radial-gradient(circle at 35% 30%,#fff6d8,#ffb84d 78%);transform:scale(1.14)}
+.screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;background:linear-gradient(180deg,rgba(10,52,84,.9),rgba(24,36,86,.94))}
+.hidden{display:none!important}
+.badge{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 16px 7px 9px;font-weight:900;letter-spacing:.06em;font-size:15px}
+.badge .mark{position:relative;width:30px;height:22px;border:3px solid #ffd166;border-radius:6px;background:rgba(255,209,102,.18)}
+.badge .mark::after{content:"";position:absolute;left:-5px;right:-5px;top:50%;height:4px;background:#ff5d73;border-radius:2px;transform:rotate(-24deg)}
+.tagline{margin-top:8px;font-size:14px;font-weight:700;color:#bfeaff}
+h1{font-size:52px;line-height:1.02;margin:18px 0 4px;font-weight:950;text-shadow:0 4px 0 rgba(0,0,0,.25),0 10px 28px rgba(0,0,0,.45)}
+h1 .a{color:#7fe7ff}h1 .b{color:#ffd166}
+.sub{color:#d6f3ff;font-size:15px;max-width:350px;line-height:1.45;margin:6px 0 14px}
+.btn{display:block;width:min(300px,84vw);margin:7px auto;padding:15px 20px;border:0;border-radius:999px;font-size:19px;font-weight:900;color:#173a56;background:linear-gradient(180deg,#ffe29a,#ffb84d);box-shadow:0 6px 0 #c47b1e,0 12px 24px rgba(0,0,0,.35);cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 3px 0 #c47b1e}
+.btn.alt{background:linear-gradient(180deg,#a8ecff,#4fc3e8);box-shadow:0 6px 0 #2a7fa3,0 12px 24px rgba(0,0,0,.35)}
+.btn.ghost{background:rgba(255,255,255,.14);color:#fff;box-shadow:none;border:2px solid rgba(255,255,255,.4);font-size:16px;padding:12px}
+#levels{overflow-y:auto;justify-content:flex-start;padding-top:34px;touch-action:pan-y}
+.zone{font-weight:900;color:#9fe8ff;margin:16px 0 8px;letter-spacing:.05em}
+.grid{display:grid;grid-template-columns:repeat(4,62px);gap:10px;justify-content:center}
+.lvl{width:62px;height:62px;border-radius:16px;border:2px solid rgba(255,255,255,.35);background:linear-gradient(180deg,rgba(127,231,255,.35),rgba(20,90,150,.55));color:#fff;font-weight:900;font-size:19px;cursor:pointer;padding:2px}
+.lvl small{display:block;font-size:12px;color:#ffd166;letter-spacing:1px}
+.lvl.locked{opacity:.38;background:rgba(255,255,255,.1)}
+.starsBig{font-size:46px;letter-spacing:8px;color:#ffd166;text-shadow:0 3px 10px rgba(0,0,0,.4);margin:8px 0}
+.small{font-size:13px;color:#bfeaff}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="deco"></div>
+  <div id="boardWrap"><div id="board"></div></div>
+  <div id="msg"></div>
+  <div id="curWord"></div>
+  <div id="wheelWrap">
+    <div class="sideCol">
+      <button class="toolBtn" id="shuffleBtn"><span class="ic">🔀</span>Shuffle</button>
+      <button class="toolBtn" id="hintBtn"><span class="ic">💡</span>Hint</button>
+    </div>
+    <div id="wheel"><svg id="lines"></svg></div>
+    <div class="sideCol">
+      <button class="toolBtn" id="clearBtn"><span class="ic">✕</span>Clear</button>
+      <button class="toolBtn" id="submitBtn"><span class="ic">✓</span>Word</button>
+    </div>
+  </div>
+</div>
+<div id="hudL" class="hud hidden"></div>
+<div id="hudR" class="hud hidden"></div>
+<div id="hudBtns" class="hidden">
+  <button class="iconBtn" id="muteBtn" aria-label="Sound on or off">♪</button>
+  <button class="iconBtn" id="pauseBtn" aria-label="Pause">❚❚</button>
+</div>
+
+<div id="menu" class="screen">
+  <div class="badge"><span class="mark"></span>NoPop</div>
+  <div class="tagline">No ads. No popups. Just play.</div>
+  <h1><span class="a">Word</span><br><span class="b">Wander</span></h1>
+  <div class="sub">Swipe through the letter wheel to find hidden words and fill the crossword. Wander from sunny beaches all the way to the stars — 40 travel levels, bonus words and free hints!</div>
+  <button class="btn" id="playBtn">▶ Play</button>
+  <button class="btn alt" id="levelsBtn">Levels</button>
+  <button class="btn ghost" id="howBtn">How to play</button>
+  <div class="small" id="menuProgress"></div>
+</div>
+
+<div id="how" class="screen hidden">
+  <h1 style="font-size:36px">How to play</h1>
+  <div class="sub" style="text-align:left">
+    👆 <b>Swipe</b> through the letters in the wheel and let go to try a word — or <b>tap</b> letters one by one, then tap ✓.<br><br>
+    🧩 Found words fill the crossword. Words cross each other, so one word can reveal letters in another.<br><br>
+    ⭐ Extra <b>bonus words</b> earn bonus points. Find at least half of them with no hints for ★★★. One hint still earns ★★.<br><br>
+    💡 <b>Hints</b> are free and reveal one letter. 🔀 <b>Shuffle</b> mixes the wheel when you are stuck.<br><br>
+    🗺️ Finish a level to unlock the next stop on the journey. No timers, no lives — wander at your own pace!
+  </div>
+  <button class="btn" id="howBack">Got it</button>
+</div>
+
+<div id="levels" class="screen hidden">
+  <div class="badge"><span class="mark"></span>NoPop</div>
+  <h1 style="font-size:36px">Travel Levels</h1>
+  <div id="levelGrid"></div>
+  <button class="btn ghost" id="levelsBack" style="margin-top:20px">← Menu</button>
+</div>
+
+<div id="pause" class="screen hidden">
+  <h1 style="font-size:40px">Paused</h1>
+  <button class="btn" id="resumeBtn">▶ Resume</button>
+  <button class="btn alt" id="restartBtn">↻ Restart level</button>
+  <button class="btn ghost" id="pauseLevelsBtn">Levels</button>
+  <button class="btn ghost" id="pauseMenuBtn">Menu</button>
+</div>
+
+<div id="end" class="screen hidden">
+  <div class="badge"><span class="mark"></span>NoPop</div>
+  <h1 id="endTitle" style="font-size:42px">Level Complete!</h1>
+  <div class="starsBig" id="endStars"></div>
+  <div class="sub" id="endText"></div>
+  <button class="btn" id="nextBtn">Next level ▶</button>
+  <button class="btn alt" id="retryBtn">↻ Play again</button>
+  <button class="btn ghost" id="endLevelsBtn">Levels</button>
+  <button class="btn ghost" id="endMenuBtn">Menu</button>
+</div>
+
+<script>
+"use strict";
+/* PURE-START */
+var ZONES = ["Sunny Beach","Jungle Trail","Desert Dunes","Snowy Peaks","Star Voyage"];
+var LEVELS = [{"l":"STAR","w":["STAR","ART","RAT","TAR"],"b":["SAT"]},{"l":"PLAY","w":["PLAY","PAY","LAP","LAY"],"b":["YAP"]},{"l":"CRAB","w":["CRAB","CAB","CAR","ARC"],"b":["BAR"]},{"l":"BEAR","w":["BEAR","EAR","BAR","ARE"],"b":["ERA"]},{"l":"SHORE","w":["SHORE","SHOE","ROSE","HERO"],"b":["HOSE","SORE","SHE"]},{"l":"WAVES","w":["WAVES","WAVE","SAVE","SEA"],"b":["SAW"]},{"l":"PEARL","w":["PEARL","PEAR","REAL","LEAP"],"b":["PALE","EAR","RAP"]},{"l":"OCEAN","w":["OCEAN","CANE","CONE","ONE"],"b":["CAN","ACE"]},{"l":"TIGER","w":["TIGER","TIRE","GET","TIE"],"b":["RITE","RIG","GRIT"]},{"l":"PLANT","w":["PLANT","PLAN","PANT","ANT"],"b":["TAP","PAN","LAP"]},{"l":"SNAKE","w":["SNAKE","SNEAK","ASK","SEA"],"b":["SANE"]},{"l":"TRAIL","w":["TRAIL","TAIL","RAIL","ART"],"b":["RAT","LIT"]},{"l":"JUNGLE","w":["JUNGLE","LUNG","GLUE","LEG"],"b":["JUG","GEL"]},{"l":"BIRDS","w":["BIRDS","BIRD","RIB","BID"],"b":["SIR"]},{"l":"APPLE","w":["APPLE","PALE","LEAP","ALE"],"b":["PAL","LAP","PEA"]},{"l":"FOREST","w":["FOREST","STORE","FROST","REST","SORT"],"b":["SOFT","FORT","ROSE"]},{"l":"CAMEL","w":["CAMEL","CALM","LAME","MEAL","MALE"],"b":["ACE","ELM"]},{"l":"DUNES","w":["DUNES","DUNE","SEND","USED","SUN"],"b":["DEN","END"]},{"l":"SANDY","w":["SANDY","DAYS","SAND","DAY","AND"],"b":["SAD","SAY"]},{"l":"CACTUS","w":["CACTUS","CAST","CATS","CAT","ACT"],"b":["CUT","SAT"]},{"l":"DESERT","w":["DESERT","SEED","REST","TREE","DEER"],"b":["STEER","RESET"]},{"l":"SUNSET","w":["SUNSET","NEST","TUNE","SUN","NUTS"],"b":["USE","TEN","NET","SET"]},{"l":"MIRAGE","w":["MIRAGE","IMAGE","GAME","RAGE","GEAR"],"b":["AIR","ARM","EAR","MARE","GRIM"]},{"l":"TEMPLE","w":["TEMPLE","MEET","MELT","PEEL","PET"],"b":["TEE","ELM"]},{"l":"WINTER","w":["WINTER","WINE","TWIN","WRITE","TIRE"],"b":["RENT","WIN","WET","TIN"]},{"l":"FROZEN","w":["FROZEN","ZERO","ZONE","FERN","FROZE"],"b":["ONE","FOR","NOR"]},{"l":"SNOWY","w":["SNOWY","SNOW","OWN","NOW","SOY"],"b":["SON","WON"]},{"l":"POLAR","w":["POLAR","LAP","OAR","RAP","PRO"],"b":["PAR"]},{"l":"SNOWMAN","w":["SNOWMAN","WOMAN","SNOW","MAN","MASON"],"b":["OWN","NOW","SON","WON"]},{"l":"SKIING","w":["SKIING","KING","SING","SKIN","SKI"],"b":["INK"]},{"l":"PENGUIN","w":["PENGUIN","PINE","NINE","PEN","PIE"],"b":["PEG","PIN"]},{"l":"GLACIER","w":["GLACIER","GLARE","CLEAR","RACE","CARE"],"b":["LACE","GEAR","CAGE","REAL","ICE","GIRL"]},{"l":"PLANET","w":["PLANET","PLANE","PLANT","LANE","LEAP"],"b":["PALE","ANT","TEN","NET","PANE"]},{"l":"ROCKET","w":["ROCKET","ROCK","CORE","CORK","TREK"],"b":["TORE","ROT"]},{"l":"NEBULA","w":["NEBULA","BLUE","ABLE","LANE","BEAN"],"b":["BANE","LEAN","ALE"]},{"l":"METEOR","w":["METEOR","TREE","MORE","MEET","TERM"],"b":["TORE","ROT"]},{"l":"SATURN","w":["SATURN","STAR","TURN","RUST","NUTS"],"b":["AUNT","RANT","SUN","RUN","ART"]},{"l":"ECLIPSE","w":["ECLIPSE","SLICE","SLEEP","PILE","PEEL"],"b":["LICE","ICE","LIP","PIE"]},{"l":"ORBITS","w":["ORBITS","ORBIT","TRIO","STIR","RIOT"],"b":["BITS","SORT","ROB","SIT","BIT"]},{"l":"WANDER","w":["WANDER","WAND","DRAW","DEAR","READ","NEAR"],"b":["DARE","WEAR","EARN","DEW","NEW","RED","WAR","RAW"]}];
+function zoneOf(i){ return Math.floor(i/8); }
+function isSubMultiset(word, letters){
+  var counts = {}, i, ch;
+  for (i=0;i<letters.length;i++) counts[letters[i]] = (counts[letters[i]]||0)+1;
+  for (i=0;i<word.length;i++){ ch = word[i]; if (!counts[ch]) return false; counts[ch]--; }
+  return true;
+}
+function wordKind(level, word){
+  if (level.w.indexOf(word) >= 0) return "target";
+  if (level.b.indexOf(word) >= 0) return "bonus";
+  return null;
+}
+function scoreFor(word, kind){ return word.length * (kind === "target" ? 10 : 5); }
+function bonusThreshold(bonusTotal){ return Math.max(1, Math.ceil(bonusTotal/2)); }
+function starsFor(hintsUsed, bonusFound, bonusTotal){
+  if (hintsUsed === 0 && bonusFound >= bonusThreshold(bonusTotal)) return 3;
+  if (hintsUsed <= 1) return 2;
+  return 1;
+}
+function defaultSave(){ return { unlocked:1, stars:{}, best:{}, muted:false }; }
+function parseSave(raw){
+  var s = defaultSave();
+  try {
+    var o = JSON.parse(raw);
+    if (o && typeof o === "object"){
+      if (typeof o.unlocked === "number") s.unlocked = Math.max(1, Math.min(LEVELS.length, o.unlocked|0));
+      if (o.stars && typeof o.stars === "object") s.stars = o.stars;
+      if (o.best && typeof o.best === "object") s.best = o.best;
+      s.muted = !!o.muted;
+    }
+  } catch(e){}
+  return s;
+}
+function applyCompletion(save, index, stars, score){
+  var s = JSON.parse(JSON.stringify(save));
+  if (!s.stars[index] || stars > s.stars[index]) s.stars[index] = stars;
+  if (!s.best[index] || score > s.best[index]) s.best[index] = score;
+  if (index + 2 > s.unlocked) s.unlocked = Math.min(LEVELS.length, index + 2);
+  return s;
+}
+/* Deterministic crossword layout: longest word first, then backtracking
+   placement of each word crossing existing letters. A placement is valid
+   only if letters agree at crossings, end caps are empty, and no new cell
+   touches an existing cell sideways (so no unintended extra words form). */
+function layoutLevel(words){
+  var order = words.map(function(w,i){ return {w:w,i:i}; })
+    .sort(function(a,b){ return b.w.length - a.w.length || a.i - b.i; })
+    .map(function(o){ return o.w; });
+  var grid = {}, placed = [];
+  function key(x,y){ return x + "," + y; }
+  function candidates(word){
+    var out = [], seen = {};
+    Object.keys(grid).forEach(function(k){
+      var parts = k.split(","), gx = +parts[0], gy = +parts[1], ch = grid[k];
+      for (var i=0;i<word.length;i++){
+        if (word[i] !== ch) continue;
+        var dirs = [[1,0],[0,1]];
+        for (var d=0;d<2;d++){
+          var dx = dirs[d][0], dy = dirs[d][1];
+          var sx = gx - dx*i, sy = gy - dy*i;
+          var id = sx+","+sy+","+dx+","+dy;
+          if (seen[id]) continue; seen[id] = 1;
+          if (grid[key(sx-dx, sy-dy)] || grid[key(sx+dx*word.length, sy+dy*word.length)]) continue;
+          var ok = true, crosses = 0;
+          for (var j=0;j<word.length;j++){
+            var cx = sx+dx*j, cy = sy+dy*j, cur = grid[key(cx,cy)];
+            if (cur){ if (cur !== word[j]){ ok = false; break; } crosses++; }
+            else if (grid[key(cx+dy, cy+dx)] || grid[key(cx-dy, cy-dx)]){ ok = false; break; }
+          }
+          if (!ok || !crosses) continue;
+          var minX=sx, maxX=sx+dx*(word.length-1), minY=sy, maxY=sy+dy*(word.length-1);
+          Object.keys(grid).forEach(function(k2){
+            var p = k2.split(","); minX=Math.min(minX,+p[0]); maxX=Math.max(maxX,+p[0]);
+            minY=Math.min(minY,+p[1]); maxY=Math.max(maxY,+p[1]);
+          });
+          out.push({x:sx, y:sy, dx:dx, dy:dy, crosses:crosses,
+                    area:(maxX-minX+1)*(maxY-minY+1)});
+        }
+      }
+    });
+    out.sort(function(a,b){ return b.crosses - a.crosses || a.area - b.area; });
+    return out;
+  }
+  var first = order[0];
+  for (var j=0;j<first.length;j++) grid[key(j,0)] = first[j];
+  placed.push({word:first, x:0, y:0, dx:1, dy:0});
+  function rec(idx){
+    if (idx >= order.length) return true;
+    var word = order[idx], cands = candidates(word);
+    for (var c=0;c<cands.length;c++){
+      var p = cands[c], added = [];
+      for (var j=0;j<word.length;j++){
+        var k = key(p.x+p.dx*j, p.y+p.dy*j);
+        if (!grid[k]){ grid[k] = word[j]; added.push(k); }
+      }
+      placed.push({word:word, x:p.x, y:p.y, dx:p.dx, dy:p.dy});
+      if (rec(idx+1)) return true;
+      placed.pop();
+      added.forEach(function(k){ delete grid[k]; });
+    }
+    return false;
+  }
+  if (!rec(1)) return null;
+  var minX=1e9, minY=1e9, maxX=-1e9, maxY=-1e9;
+  Object.keys(grid).forEach(function(k){
+    var p = k.split(","); minX=Math.min(minX,+p[0]); maxX=Math.max(maxX,+p[0]);
+    minY=Math.min(minY,+p[1]); maxY=Math.max(maxY,+p[1]);
+  });
+  placed.forEach(function(p){ p.x -= minX; p.y -= minY; });
+  var cells = {};
+  Object.keys(grid).forEach(function(k){
+    var p = k.split(",");
+    cells[(+p[0]-minX)+","+(+p[1]-minY)] = grid[k];
+  });
+  return { placed:placed, cells:cells, cols:maxX-minX+1, rows:maxY-minY+1 };
+}
+/* PURE-END */
+
+var THEMES = [
+  { bg:"linear-gradient(180deg,#2e9fd8,#7fd4e8 55%,#f7e3a1)", deco:["🐚","🌴","⛱️","🦀","🌊"] },
+  { bg:"linear-gradient(180deg,#14532d,#2e7d46 55%,#7fae4c)", deco:["🌿","🦜","🍃","🐒","🌺"] },
+  { bg:"linear-gradient(180deg,#e08a3c,#f2b25c 55%,#f7dc9a)", deco:["🌵","🐪","☀️","🏜️","🦎"] },
+  { bg:"linear-gradient(180deg,#3a5a8c,#7fa8d8 55%,#e8f2fc)", deco:["❄️","⛄","🎿","🐧","🏔️"] },
+  { bg:"linear-gradient(180deg,#141433,#33336e 55%,#5a3a8c)", deco:["⭐","🚀","🪐","🌙","✨"] }
+];
+var SAVE_KEY = "nopop-word-wander-v1";
+var save = parseSave(localStorage.getItem(SAVE_KEY));
+function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e){} }
+function $(id){ return document.getElementById(id); }
+function buzz(p){ try { if (navigator.vibrate) navigator.vibrate(p); } catch(e){} }
+
+var audioCtx = null;
+function tone(freq, t0, dur, type, vol){
+  if (save.muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    var start = audioCtx.currentTime + (t0 || 0);
+    g.gain.setValueAtTime(vol || 0.12, start);
+    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(start); o.stop(start + dur);
+  } catch(e){}
+}
+function sndSelect(n){ tone(520 + n*70, 0, 0.09, "sine", 0.07); }
+function sndGood(){ [659,784,988].forEach(function(f,i){ tone(f, i*0.07, 0.16, "triangle", 0.12); }); }
+function sndBonus(){ [784,988,1175,1568].forEach(function(f,i){ tone(f, i*0.06, 0.16, "triangle", 0.11); }); }
+function sndBad(){ tone(196, 0, 0.18, "sawtooth", 0.05); }
+function sndClick(){ tone(700, 0, 0.06, "sine", 0.06); }
+function sndWin(){ [523,659,784,1047,1319].forEach(function(f,i){ tone(f, i*0.11, 0.28, "triangle", 0.13); }); }
+
+var levelIndex = 0, level = null, layout = null;
+var found = {}, foundBonus = {}, hintedCells = {}, hintsUsed = 0, score = 0;
+var wheelLetters = [], sel = [], dragging = false, dragMoved = false, downTime = 0, finished = false;
+
+function shuffleArr(a){
+  for (var i=a.length-1;i>0;i--){ var j = Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+  return a;
+}
+function show(id){
+  ["menu","how","levels","pause","end"].forEach(function(s){ $(s).classList.toggle("hidden", s !== id); });
+  var inGame = !id;
+  $("hudL").classList.toggle("hidden", !inGame);
+  $("hudR").classList.toggle("hidden", !inGame);
+  $("hudBtns").classList.toggle("hidden", !inGame);
+}
+function totalStars(){ var n=0; Object.keys(save.stars).forEach(function(k){ n += save.stars[k]; }); return n; }
+function refreshMenu(){
+  $("menuProgress").textContent = "⭐ " + totalStars() + " / " + (LEVELS.length*3) +
+    " stars · Level " + Math.min(save.unlocked, LEVELS.length) + " of " + LEVELS.length + " unlocked";
+  $("muteBtn").textContent = save.muted ? "✕" : "♪";
+}
+function buildLevelGrid(){
+  var host = $("levelGrid"); host.innerHTML = "";
+  for (var z=0;z<ZONES.length;z++){
+    var h = document.createElement("div"); h.className = "zone";
+    h.textContent = THEMES[z].deco[0] + " " + ZONES[z] + " · Levels " + (z*8+1) + "–" + (z*8+8);
+    host.appendChild(h);
+    var g = document.createElement("div"); g.className = "grid";
+    for (var i=z*8;i<z*8+8;i++){
+      (function(idx){
+        var b = document.createElement("button");
+        var locked = idx >= save.unlocked;
+        b.className = "lvl" + (locked ? " locked" : "");
+        var st = save.stars[idx] || 0;
+        b.innerHTML = locked ? "🔒" : (idx+1) + "<small>" +
+          "★★★".slice(0,st) + "☆☆☆".slice(0,3-st) + "</small>";
+        if (!locked) b.onclick = function(){ sndClick(); startLevel(idx); };
+        g.appendChild(b);
+      })(i);
+    }
+    host.appendChild(g);
+  }
+}
+
+function startLevel(idx){
+  levelIndex = idx; level = LEVELS[idx];
+  layout = layoutLevel(level.w);
+  found = {}; foundBonus = {}; hintedCells = {}; hintsUsed = 0; score = 0;
+  sel = []; dragging = false; finished = false;
+  wheelLetters = shuffleArr(level.l.split(""));
+  if (wheelLetters.join("") === level.l) shuffleArr(wheelLetters);
+  var theme = THEMES[zoneOf(idx)];
+  $("app").style.background = theme.bg;
+  var deco = $("deco"); deco.innerHTML = "";
+  theme.deco.forEach(function(e,i){
+    var s = document.createElement("span"); s.textContent = e;
+    s.style.left = (4 + i*21) + "%"; s.style.top = (6 + (i%3)*30) + "%";
+    deco.appendChild(s);
+  });
+  setMsg(ZONES[zoneOf(idx)] + " — find " + level.w.length + " words!");
+  buildBoard(); buildWheel(); updateHud(); renderSel();
+  show(null);
+}
+function cellEls(){ return $("board").children; }
+function buildBoard(){
+  var board = $("board"); board.innerHTML = "";
+  var wrap = $("boardWrap");
+  var availW = wrap.clientWidth - 16, availH = wrap.clientHeight - 10;
+  var cell = Math.max(18, Math.min(54, Math.floor(Math.min(availW/layout.cols, availH/layout.rows)) - 3));
+  var ox = (wrap.clientWidth - cell*layout.cols - 3*(layout.cols-1)) / 2;
+  var oy = Math.max(2, (wrap.clientHeight - cell*layout.rows - 3*(layout.rows-1)) / 2);
+  Object.keys(layout.cells).forEach(function(k){
+    var p = k.split(","), x = +p[0], y = +p[1];
+    var d = document.createElement("div");
+    d.className = "cell"; d.dataset.key = k;
+    d.style.width = d.style.height = cell + "px";
+    d.style.left = (ox + x*(cell+3)) + "px";
+    d.style.top = (oy + y*(cell+3)) + "px";
+    d.style.fontSize = Math.round(cell*0.58) + "px";
+    d.innerHTML = "<span class='ch'>" + layout.cells[k] + "</span>";
+    board.appendChild(d);
+  });
+  paintCells(false);
+}
+function wordCells(p){
+  var out = [];
+  for (var j=0;j<p.word.length;j++) out.push((p.x+p.dx*j) + "," + (p.y+p.dy*j));
+  return out;
+}
+function paintCells(popWord){
+  var foundCells = {};
+  layout.placed.forEach(function(p){
+    if (found[p.word]) wordCells(p).forEach(function(k){ foundCells[k] = 1; });
+  });
+  var popCells = {};
+  if (popWord) layout.placed.forEach(function(p){
+    if (p.word === popWord) wordCells(p).forEach(function(k){ popCells[k] = 1; });
+  });
+  Array.prototype.forEach.call(cellEls(), function(el){
+    var k = el.dataset.key;
+    el.classList.toggle("found", !!foundCells[k]);
+    el.classList.toggle("hinted", !foundCells[k] && !!hintedCells[k]);
+    if (popCells[k]){ el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+  });
+}
+function wheelPos(i){
+  var n = wheelLetters.length;
+  var a = -Math.PI/2 + i * 2*Math.PI/n;
+  return { x: 50 + 36*Math.cos(a), y: 50 + 36*Math.sin(a) };
+}
+function buildWheel(){
+  var wheel = $("wheel");
+  Array.prototype.slice.call(wheel.querySelectorAll(".letter")).forEach(function(e){ e.remove(); });
+  wheelLetters.forEach(function(ch, i){
+    var d = document.createElement("div");
+    d.className = "letter"; d.textContent = ch; d.dataset.i = i;
+    var p = wheelPos(i);
+    d.style.left = p.x + "%"; d.style.top = p.y + "%";
+    wheel.appendChild(d);
+  });
+  renderSel();
+}
+function renderSel(){
+  Array.prototype.forEach.call($("wheel").querySelectorAll(".letter"), function(el){
+    el.classList.toggle("sel", sel.indexOf(+el.dataset.i) >= 0);
+  });
+  var cur = $("curWord"); cur.innerHTML = "";
+  sel.forEach(function(i){
+    var s = document.createElement("span"); s.className = "pill";
+    s.textContent = wheelLetters[i]; cur.appendChild(s);
+  });
+  var svg = $("lines"), wheel = $("wheel");
+  var w = wheel.clientWidth, h = wheel.clientHeight;
+  svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+  if (sel.length > 1){
+    var pts = sel.map(function(i){ var p = wheelPos(i); return (p.x/100*w) + "," + (p.y/100*h); }).join(" ");
+    svg.innerHTML = "<polyline points='" + pts + "' fill='none' stroke='rgba(255,184,77,.9)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/>";
+  } else svg.innerHTML = "";
+}
+function setMsg(t){ $("msg").textContent = t; }
+function updateHud(){
+  $("hudL").textContent = "Lv " + (levelIndex+1) + " · " + ZONES[zoneOf(levelIndex)];
+  $("hudR").textContent = "🧩 " + Object.keys(found).length + "/" + level.w.length +
+    " · ⭐bonus " + Object.keys(foundBonus).length + "/" + level.b.length + " · " + score + " pts";
+}
+function submitWord(){
+  if (finished) return;
+  var word = sel.map(function(i){ return wheelLetters[i]; }).join("");
+  sel = []; renderSel();
+  if (word.length < 3){ if (word.length) setMsg("Words need at least 3 letters."); return; }
+  var kind = wordKind(level, word);
+  if (kind === "target" && !found[word]){
+    found[word] = 1; score += scoreFor(word, kind);
+    paintCells(word); sndGood(); buzz([25,40,25]);
+    setMsg("🎉 " + word + "  +" + scoreFor(word, kind));
+  } else if (kind === "bonus" && !foundBonus[word]){
+    foundBonus[word] = 1; score += scoreFor(word, kind);
+    sndBonus(); buzz(30);
+    setMsg("⭐ Bonus word " + word + "  +" + scoreFor(word, kind));
+  } else if (kind){
+    setMsg(word + " — already found!");
+    sndBad();
+  } else {
+    setMsg(word + " is not hiding here — try again!");
+    sndBad(); buzz(60);
+    var wheel = $("wheel"); wheel.classList.remove("shake"); void wheel.offsetWidth; wheel.classList.add("shake");
+  }
+  updateHud();
+  if (Object.keys(found).length === level.w.length) completeLevel();
+}
+function completeLevel(){
+  finished = true;
+  var stars = starsFor(hintsUsed, Object.keys(foundBonus).length, level.b.length);
+  save = applyCompletion(save, levelIndex, stars, score);
+  persist(); refreshMenu();
+  sndWin(); buzz([40,60,40,60,90]);
+  setTimeout(function(){
+    $("endTitle").textContent = levelIndex === LEVELS.length-1 ? "🏆 Journey Complete!" : "🎉 Level Complete!";
+    $("endStars").textContent = "★★★".slice(0,stars) + "☆☆☆".slice(0,3-stars);
+    $("endText").textContent = ZONES[zoneOf(levelIndex)] + " · Level " + (levelIndex+1) +
+      " · " + score + " points · bonus words " + Object.keys(foundBonus).length + "/" + level.b.length +
+      " · hints used " + hintsUsed +
+      (stars < 3 ? ". Tip: ★★★ needs no hints and at least " + bonusThreshold(level.b.length) + " bonus words." : ". Perfect wandering!");
+    $("nextBtn").style.display = levelIndex >= LEVELS.length-1 ? "none" : "";
+    show("end");
+  }, 950);
+}
+function useHint(){
+  if (finished) return;
+  var target = null;
+  for (var i=0;i<layout.placed.length;i++){
+    if (!found[layout.placed[i].word]){ target = layout.placed[i]; break; }
+  }
+  if (!target) return;
+  var cells = wordCells(target);
+  var hidden = cells.filter(function(k){
+    var covered = layout.placed.some(function(p){ return found[p.word] && wordCells(p).indexOf(k) >= 0; });
+    return !covered && !hintedCells[k];
+  });
+  hintsUsed++;
+  if (hidden.length <= 1){
+    found[target.word] = 1; score += scoreFor(target.word, "target");
+    paintCells(target.word);
+    setMsg("💡 Hint filled in " + target.word + "!");
+    sndGood();
+  } else {
+    hintedCells[hidden[0]] = 1;
+    paintCells(null);
+    setMsg("💡 Hint: a letter of a " + target.word.length + "-letter word is showing.");
+    tone(880, 0, 0.14, "triangle", 0.1);
+  }
+  buzz(20); updateHud();
+  if (Object.keys(found).length === level.w.length) completeLevel();
+}
+
+/* Wheel input: swipe to build a word and release to submit, or tap letters
+   one by one and press the tick button. */
+function letterAt(clientX, clientY){
+  var wheel = $("wheel"), r = wheel.getBoundingClientRect();
+  var x = (clientX - r.left) / r.width * 100, y = (clientY - r.top) / r.height * 100;
+  var best = -1, bestD = 17;
+  for (var i=0;i<wheelLetters.length;i++){
+    var p = wheelPos(i), d = Math.hypot(p.x-x, p.y-y);
+    if (d < bestD){ bestD = d; best = i; }
+  }
+  return best;
+}
+var wheelEl = $("wheel");
+wheelEl.addEventListener("pointerdown", function(e){
+  if (finished) return;
+  e.preventDefault();
+  var i = letterAt(e.clientX, e.clientY);
+  if (i < 0) return;
+  dragging = true; dragMoved = false; downTime = Date.now();
+  if (sel.indexOf(i) < 0){ /* fresh swipe replaces any tap selection on move */ }
+  wheelEl.setPointerCapture(e.pointerId);
+  if (sel.indexOf(i) < 0 && sel.length === 0){ sel = [i]; sndSelect(1); buzz(8); renderSel(); }
+  else if (sel.indexOf(i) < 0){ dragMoved = "pending"; wheelEl.dataset.pending = i; }
+});
+wheelEl.addEventListener("pointermove", function(e){
+  if (!dragging || finished) return;
+  e.preventDefault();
+  var i = letterAt(e.clientX, e.clientY);
+  if (i < 0) return;
+  if (dragMoved === "pending" && i !== +wheelEl.dataset.pending){
+    /* user is swiping, not tapping: start a fresh drag selection */
+    sel = [+wheelEl.dataset.pending]; dragMoved = true; sndSelect(1); renderSel();
+  }
+  if (sel.length > 1 && sel[sel.length-2] === i){
+    sel.pop(); dragMoved = true; renderSel(); return;
+  }
+  if (sel.indexOf(i) < 0){
+    sel.push(i); dragMoved = true; sndSelect(sel.length); buzz(8); renderSel();
+  }
+});
+function endPointer(e){
+  if (!dragging) return;
+  dragging = false;
+  var quick = Date.now() - downTime < 350;
+  if (dragMoved === "pending" && quick){
+    /* a tap on a new letter: add it to the tap selection */
+    sel.push(+wheelEl.dataset.pending); sndSelect(sel.length); buzz(8); renderSel();
+    setMsg("Tap ✓ to try " + sel.map(function(i){ return wheelLetters[i]; }).join(""));
+    return;
+  }
+  if (dragMoved === true){ submitWord(); return; }
+  /* plain tap on the first/only selected letter: keep it as tap selection */
+  if (quick && sel.length >= 1){
+    setMsg("Tap more letters, then ✓ — or swipe!");
+    return;
+  }
+  sel = []; renderSel();
+}
+wheelEl.addEventListener("pointerup", endPointer);
+wheelEl.addEventListener("pointercancel", function(){ dragging = false; sel = []; renderSel(); });
+
+$("submitBtn").onclick = function(){ sndClick(); submitWord(); };
+$("clearBtn").onclick = function(){ sel = []; renderSel(); setMsg("Cleared."); sndClick(); };
+$("shuffleBtn").onclick = function(){
+  shuffleArr(wheelLetters); sel = []; buildWheel(); sndClick(); buzz(15);
+  setMsg("🔀 Wheel shuffled!");
+};
+$("hintBtn").onclick = function(){ useHint(); };
+$("muteBtn").onclick = function(){ save.muted = !save.muted; persist(); refreshMenu(); if (!save.muted) sndClick(); };
+$("pauseBtn").onclick = function(){ sndClick(); show("pause"); };
+$("resumeBtn").onclick = function(){ sndClick(); show(null); };
+$("restartBtn").onclick = function(){ sndClick(); startLevel(levelIndex); };
+$("pauseLevelsBtn").onclick = function(){ sndClick(); buildLevelGrid(); show("levels"); };
+$("pauseMenuBtn").onclick = function(){ sndClick(); refreshMenu(); show("menu"); };
+$("playBtn").onclick = function(){
+  sndClick();
+  var idx = Math.min(save.unlocked, LEVELS.length) - 1;
+  for (var i=0;i<save.unlocked && i<LEVELS.length;i++){ if (!save.stars[i]){ idx = i; break; } }
+  startLevel(idx);
+};
+$("levelsBtn").onclick = function(){ sndClick(); buildLevelGrid(); show("levels"); };
+$("howBtn").onclick = function(){ sndClick(); show("how"); };
+$("howBack").onclick = function(){ sndClick(); show("menu"); };
+$("levelsBack").onclick = function(){ sndClick(); refreshMenu(); show("menu"); };
+$("nextBtn").onclick = function(){ sndClick(); startLevel(Math.min(levelIndex+1, LEVELS.length-1)); };
+$("retryBtn").onclick = function(){ sndClick(); startLevel(levelIndex); };
+$("endLevelsBtn").onclick = function(){ sndClick(); buildLevelGrid(); show("levels"); };
+$("endMenuBtn").onclick = function(){ sndClick(); refreshMenu(); show("menu"); };
+window.addEventListener("resize", function(){ if (level && !finished) { buildBoard(); renderSel(); } });
+document.addEventListener("touchmove", function(e){ if (!$("levels").classList.contains("hidden")) return; e.preventDefault(); }, { passive:false });
+
+refreshMenu();
+show("menu");
+</script>
+</body>
+</html>
